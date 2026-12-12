@@ -1,0 +1,695 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bureau of Memory Affairs | BMA</title>
+  <style>
+    /* Laid out on the mockup's 1678 × 1058 grid; 1u = one mockup pixel, scaled to fit the window. */
+    :root { --u: min(calc(100vw / 1678), calc(100vh / 1058)); --navy: #1f294d; --line: #6d748b; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: #fff; overflow: hidden; }
+    body { display: grid; place-items: center; font-family: "Times New Roman", Times, serif; }
+    /* Full window width, so the side margins stay 55/56 mockup-pixels from the window edges at any size. */
+    .stage { position: relative; width: 100vw; height: calc(1058 * var(--u)); }
+    .logo { position: absolute; right: calc(56 * var(--u)); top: calc(50 * var(--u)); }
+    .logo img { display: block; width: calc(260 * var(--u)); height: auto; }
+    nav ul {
+      position: absolute; left: calc(56 * var(--u)); top: calc(50.7 * var(--u));
+      list-style: none; margin: 0; padding: 0; text-align: left;
+      font-size: calc(58.4 * var(--u)); line-height: 1;
+    }
+    nav li { height: calc(128.3 * var(--u)); }
+    nav a {
+      white-space: nowrap;
+      color: #9b9b9b; text-decoration: none; transition: color .2s ease;
+    }
+    nav a:hover, nav a:focus-visible, nav a.active { color: #0c2866; outline: none; }
+
+    /* ---------- Slide-up form panel (measured from the form mockup) ---------- */
+    .panel {
+      --p: var(--u);
+      position: fixed; z-index: 5;
+      /* Left edge follows the menu (34 past its longest item) so the gap never grows on wide screens. */
+      /* Sheet ends 29 units inside the right edge of the screen and runs off the bottom, as in the mockup. */
+      left: calc(891 * var(--p)); right: calc(29 * var(--p));
+      top: calc(50vh - 529 * var(--u) + 186 * var(--u)); bottom: 0;
+      background: #fff;
+      box-shadow: 0 0 calc(28 * var(--p)) rgba(0,0,0,.16);
+      padding: calc(60 * var(--p)) calc(70 * var(--p)) calc(80 * var(--p));
+      overflow-y: auto; overscroll-behavior: contain;
+      transform: translateY(105%); visibility: hidden;
+      transition: transform .6s cubic-bezier(.22,.8,.24,1), visibility 0s linear .6s;
+    }
+    .panel.open { transform: none; visibility: visible; transition: transform .6s cubic-bezier(.22,.8,.24,1), visibility 0s; }
+    .panel.leaving { transition-duration: .32s; transition-timing-function: cubic-bezier(.5,0,.75,0); }
+    /* ---------- Paper-form styling (matches the printed BMA request forms) ---------- */
+    .panel { --ink: #1f294d; border-top: calc(12 * var(--p)) solid var(--accent, var(--ink)); }
+    .sheet { position: relative; isolation: isolate; color: #000; }
+    .sheet::before {
+      content: ""; position: absolute; z-index: -1; left: 50%; top: calc(560 * var(--p));
+      width: min(70%, calc(520 * var(--p))); aspect-ratio: 1; transform: translate(-50%, -50%);
+      background: url(assets/bma-seal.png) center / contain no-repeat; opacity: .08; pointer-events: none;
+    }
+    .sheet-head {
+      display: grid; grid-template-columns: auto 1fr auto; align-items: start; gap: calc(16 * var(--p));
+      margin-bottom: calc(36 * var(--p));
+    }
+    .sheet-head img { display: block; width: calc(110 * var(--p)); height: auto; }
+    .sheet-head h1 { padding: 0 calc(10 * var(--p)); margin: calc(4 * var(--p)) 0 0; font-weight: normal; font-size: calc(26 * var(--p)); line-height: 1.15; text-align: center; }
+    .sheet-head .meta { text-align: right; font-size: calc(13.5 * var(--p)); line-height: 1.3; white-space: nowrap; }
+    .bar {
+      background: var(--ink); color: #fff; font: inherit; font-weight: normal;
+      font-size: calc(15 * var(--p)); line-height: 1; text-transform: uppercase;
+      padding: calc(6 * var(--p)) calc(8 * var(--p)); margin: calc(18 * var(--p)) 0 calc(4 * var(--p));
+    }
+    .sheet-head + .bar { margin-top: 0; }
+    .row { display: grid; grid-template-columns: var(--cols, 1fr); column-gap: calc(20 * var(--p)); }
+    :is(.sheet, .official) > :is(.cell, .row) + :is(.cell, .row) { margin-top: -1px; }
+    .cell {
+      position: relative; display: flex; flex-direction: column; min-width: 0;
+      border: 1px solid var(--ink); padding: calc(5 * var(--p)) calc(6 * var(--p)) calc(6 * var(--p));
+      min-height: calc(54 * var(--p)); transition: background .15s, box-shadow .15s;
+    }
+    .cell:focus-within { background: rgba(31, 41, 77, .035); box-shadow: inset 0 0 0 1px var(--ink); }
+    .cell.invalid { box-shadow: inset 0 0 0 1px #a3221a; background: rgba(163, 34, 26, .04); }
+    .lab { display: block; font-size: calc(11 * var(--p)); line-height: 1.15; text-transform: uppercase; letter-spacing: .02em; }
+    .lab i { font-style: normal; text-transform: none; color: #6b6f7c; }
+    .cell input:not([type=checkbox]):not([type=radio]), .cell select, .cell textarea {
+      display: block; width: 100%; border: 0; border-radius: 0; background: transparent; outline: none;
+      font: inherit; font-size: calc(17 * var(--p)); color: #000; padding: calc(5 * var(--p)) calc(2 * var(--p)) 0; margin: 0;
+    }
+    .cell select { appearance: none; cursor: pointer; }
+    .cell input[type=date] { cursor: text; }
+    .cell input::placeholder, .cell textarea::placeholder { color: #a7abba; }
+    .cell textarea {
+      --lh: calc(27 * var(--p));
+      line-height: var(--lh); height: calc(var(--lh) * var(--lines, 5) + 6 * var(--p)); resize: vertical; padding-top: 0;
+      background: repeating-linear-gradient(to bottom, transparent 0 calc(var(--lh) - 1px), #9aa0b4 calc(var(--lh) - 1px) var(--lh)) local;
+    }
+    .sig { font-style: italic; font-size: calc(21 * var(--p)) !important; }
+    .opts { display: flex; flex-wrap: wrap; gap: calc(8 * var(--p)) calc(34 * var(--p)); padding: calc(8 * var(--p)) calc(2 * var(--p)) calc(2 * var(--p)); }
+    .opts.stack { flex-direction: column; gap: calc(7 * var(--p)); }
+    .opt { display: inline-flex; align-items: center; gap: calc(7 * var(--p)); font-size: calc(15.5 * var(--p)); cursor: pointer; }
+    .opt input {
+      appearance: none; flex: none; margin: 0; width: calc(15 * var(--p)); height: calc(15 * var(--p));
+      border: 1px solid #000; background: #fff; display: grid; place-items: center; cursor: pointer;
+    }
+    .opt input:checked::after { content: ""; width: 60%; height: 60%; background: var(--ink); }
+    .opt input:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+    .cell p { margin: calc(5 * var(--p)) calc(2 * var(--p)) calc(2 * var(--p)); font-size: calc(15.5 * var(--p)); line-height: 1.35; }
+    .cell .opt-agree { margin-top: calc(8 * var(--p)); }
+    .official .lab, .official .opt { color: #6b6f7c; }
+    .official input { cursor: not-allowed !important; }
+    .official .opt input { border-color: #6b6f7c; }
+    .cell.tall { min-height: calc(110 * var(--p)); }
+    .actions { display: flex; align-items: center; gap: calc(18 * var(--p)); margin-top: calc(24 * var(--p)); }
+    .submit {
+      border: 0; background: var(--ink); color: #fff; cursor: pointer; font: inherit;
+      font-size: calc(15 * var(--p)); text-transform: uppercase; padding: calc(10 * var(--p)) calc(22 * var(--p));
+    }
+    .submit:hover { background: #10183a; }
+    .error { color: #a3221a; font-size: calc(14 * var(--p)); }
+    .sheet-foot { display: flex; justify-content: space-between; font-size: calc(12.5 * var(--p)); margin-top: calc(48 * var(--p)); }
+    .office-row[hidden] { display: none; }
+    .stamp {
+      align-self: flex-start; margin: calc(8 * var(--p)) calc(2 * var(--p)) 0; padding: calc(4 * var(--p)) calc(10 * var(--p));
+      border: 2px solid var(--ink); color: var(--ink); font-size: calc(15 * var(--p));
+      text-transform: uppercase; letter-spacing: .08em; transform: rotate(-3deg);
+    }
+    .done-num { font-size: calc(28 * var(--p)) !important; letter-spacing: .05em; }
+    /* ---------- Zoom editor: the field being filled in is enlarged, with Previous / Next ---------- */
+    .zoom { --p: var(--u); position: fixed; z-index: 7; background: rgba(255,255,255,.62); opacity: 0; transition: opacity .18s; }
+    .zoom.on { opacity: 1; }
+    .zoom[hidden] { display: none; }
+    .zoom__card {
+      position: absolute; left: calc(24 * var(--p)); right: calc(24 * var(--p));
+      background: #fff; border: 1px solid var(--ink, #1f294d); box-shadow: 0 calc(10 * var(--p)) calc(40 * var(--p)) rgba(0,0,0,.18);
+      border-top: calc(8 * var(--p)) solid var(--accent, #1f294d);
+      padding: calc(14 * var(--p)) calc(18 * var(--p)) calc(16 * var(--p));
+      transform: scale(.92); transition: transform .18s ease;
+      font-family: "Times New Roman", Times, serif;
+    }
+    .zoom.on .zoom__card { transform: none; }
+    .zoom__top { display: flex; justify-content: space-between; align-items: baseline; gap: 1em; }
+    .zoom__lab { font-size: calc(17 * var(--p)); text-transform: uppercase; letter-spacing: .02em; }
+    .zoom__lab i { font-style: normal; text-transform: none; color: #6b6f7c; }
+    .zoom__count { font-size: calc(14 * var(--p)); color: #6b6f7c; white-space: nowrap; }
+    .zoom__field :is(input, select, textarea) {
+      display: block; width: 100%; margin: calc(10 * var(--p)) 0 0; border: 0; border-bottom: 1px solid var(--ink, #1f294d);
+      border-radius: 0; background: transparent; outline: none; font: inherit; font-size: calc(32 * var(--p)); color: #000;
+      padding: calc(4 * var(--p)) calc(2 * var(--p));
+    }
+    .zoom__field select { appearance: none; cursor: pointer; }
+    .zoom__field textarea { font-size: calc(24 * var(--p)); line-height: 1.4; height: 6.4em; resize: none; border: 1px solid var(--ink, #1f294d); padding: calc(6 * var(--p)) calc(8 * var(--p)); }
+    .zoom__field .sig { font-style: italic; }
+    .zoom__field ::placeholder { color: #a7abba; }
+    .zoom__nav { display: flex; gap: calc(10 * var(--p)); justify-content: flex-end; margin-top: calc(16 * var(--p)); }
+    .zoom__nav button { font: inherit; font-size: calc(15 * var(--p)); text-transform: uppercase; cursor: pointer; padding: calc(8 * var(--p)) calc(16 * var(--p)); border: 1px solid var(--ink, #1f294d); background: #fff; color: var(--ink, #1f294d); }
+    .zoom__nav .zoom__next { background: var(--ink, #1f294d); color: #fff; }
+    .zoom__nav button:disabled { opacity: .35; cursor: default; }
+    .zoom__hint { margin-right: auto; align-self: center; font-size: calc(13 * var(--p)); color: #6b6f7c; }
+    @media (prefers-reduced-motion: reduce) { .panel, .panel.open { transition: none; } }
+
+    /* ---------- About page: opens from the top-right corner to fill the screen (measured from the About mockup, 934 wide) ---------- */
+    .logo { cursor: pointer; }
+    .about {
+      /* Layout keeps the mockup's proportions (934 wide) across the full screen width; type uses only 12 / 15 / 24 / 42px. */
+      --a: calc(100vw / 934);
+      position: fixed; inset: 0; z-index: 8; background: #fff; color: #000;
+      font-family: Times, "Times New Roman", serif; font-weight: normal; font-size: 15px; line-height: 1.4;
+      overflow-y: auto; overscroll-behavior: contain;
+      box-shadow: 0 0 28px rgba(0,0,0,.16);
+      transform: translateY(105%); visibility: hidden;
+      transition: transform .6s cubic-bezier(.22,.8,.24,1), visibility 0s linear .6s;
+    }
+    .about.open { transform: none; visibility: visible; transition: transform .6s cubic-bezier(.22,.8,.24,1), visibility 0s; }
+    .about.leaving { transition-duration: .32s; transition-timing-function: cubic-bezier(.5,0,.75,0); }
+    .ab { position: relative; width: 100%; }
+    .ab-close {
+      position: fixed; z-index: 2; top: calc(30 * var(--a)); right: calc(38 * var(--a));
+      width: calc(27 * var(--a)); height: calc(27 * var(--a)); padding: 0; border: 0; background: none; cursor: pointer;
+    }
+    .ab-close::before, .ab-close::after {
+      content: ""; position: absolute; left: -20%; top: 50%; width: 140%; height: 1.5px; background: #b8b8b8; transition: background .2s;
+    }
+    .ab-close::before { transform: rotate(45deg); } .ab-close::after { transform: rotate(-45deg); }
+    .ab-close:hover::before, .ab-close:hover::after, .ab-close:focus-visible::before, .ab-close:focus-visible::after { background: var(--navy); }
+    .ab-close:focus-visible { outline: none; }
+    /* First screen: logo and a 24px lead paragraph, centred in the window; the film starts below it. */
+    .ab-hero {
+      min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; justify-content: center; align-items: center;
+      padding: 72px 0 64px; text-align: center;
+    }
+    .ab-head img { display: block; margin: 0 auto; height: auto; }
+    .ab-logo { width: clamp(120px, calc(116 * var(--a)), 180px); }
+    .ab-intro {
+      width: min(780px, 84vw); margin: 56px auto 0;
+      font-size: 24px; line-height: 1.3; text-align: left;
+    }
+    .ab-video {
+      position: relative; margin: 0 calc(32 * var(--a)); aspect-ratio: 16 / 9;
+      background: #000; overflow: hidden;
+    }
+    .ab-screen { position: absolute; inset: 0; }
+    .ab-video video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
+    /* Before the film plays: a navy caption panel on the left and a small round play button; both clear once it starts. */
+    .ab-cap {
+      position: absolute; left: 0; top: 0; bottom: 0; width: 32%;
+      padding: calc(92 * var(--a)) calc(14 * var(--a)) 0; box-sizing: border-box;
+      background: rgba(31, 39, 75, .62); color: #fff; pointer-events: none;
+      transition: opacity .4s, visibility 0s;
+    }
+    .ab-cap h2 { margin: 0; font-weight: normal; font-size: 42px; line-height: 1.1; }
+    .ab-cap p { margin: 28px 0 0; padding-left: 3px; font-size: 24px; line-height: 1.3; }
+    .ab-play {
+      position: absolute; left: 50%; top: 50%; width: 62px; height: 62px; transform: translate(-50%, -50%);
+      border: 0; border-radius: 50%; padding: 0; background: rgba(60, 60, 60, .82); cursor: pointer;
+      transition: opacity .3s, background .2s;
+    }
+    .ab-play::after {
+      content: ""; position: absolute; left: 53%; top: 50%; transform: translate(-50%, -50%);
+      border-style: solid; border-color: transparent transparent transparent #fff; border-width: 10px 0 10px 17px;
+    }
+    .ab-play:hover, .ab-play:focus-visible { background: rgba(31, 39, 75, .92); outline: none; }
+    .ab-video.playing .ab-cap, .ab-video.playing .ab-play { opacity: 0; visibility: hidden; transition: opacity .4s, visibility 0s linear .4s; }
+    .ab-offices {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(26.7 * var(--a));
+      margin: calc(40 * var(--a)) calc(32 * var(--a)) 0; padding: 0; list-style: none;
+    }
+    .ab-offices li { background: #f7f7f7; min-height: calc(155 * var(--a)); padding: calc(11 * var(--a)) calc(7 * var(--a)) calc(14 * var(--a)); }
+    .ab-offices h3 { margin: 0; font-weight: normal; font-size: 24px; line-height: 1.15; }
+    .ab-offices p {
+      margin: calc(17 * var(--a)) 0 0; font-size: 15px; line-height: 1.3;
+      hyphens: auto; -webkit-hyphens: auto;
+    }
+    .ab-foot {
+      margin-top: calc(57 * var(--a)); background: var(--navy); color: #fff;
+      padding: calc(18 * var(--a)) calc(18 * var(--a)) calc(30 * var(--a)) calc(24 * var(--a));
+      font-size: 15px; line-height: 1.3;
+    }
+    .ab-foot a { color: inherit; text-decoration: none; }
+    .ab-foot a:hover { text-decoration: underline; }
+    .ab-foot__top { display: grid; grid-template-columns: 1fr auto auto; gap: calc(56 * var(--a)); align-items: start; }
+    .ab-foot__logo { display: block; width: calc(182 * var(--a)); height: auto; margin-left: calc(-6 * var(--a)); }
+    .ab-foot h4 { margin: calc(4 * var(--a)) 0 calc(8 * var(--a)); font-weight: normal; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; opacity: .6; }
+    .ab-foot ul { list-style: none; margin: 0; padding: 0; }
+    .ab-foot__cols li + li { margin-top: calc(2 * var(--a)); }
+    .ab-foot__bottom { display: flex; justify-content: space-between; align-items: flex-end; gap: 2em; margin-top: calc(52 * var(--a)); }
+    .ab-foot__bottom address { font-style: normal; text-align: right; }
+    .ab-foot__legal {
+      display: flex; justify-content: space-between; gap: 2em; margin-top: calc(22 * var(--a)); padding-top: calc(10 * var(--a));
+      border-top: 1px solid rgba(255,255,255,.22); font-size: 12px; opacity: .7;
+    }
+    .ab-foot__legal ul { display: flex; gap: calc(18 * var(--a)); }
+    @media (max-width: 1000px) { .ab-offices { grid-template-columns: repeat(2, 1fr); } .ab-foot__top { grid-template-columns: 1fr auto; } .ab-foot__top > :first-child { grid-column: 1 / -1; } }
+    @media (prefers-reduced-motion: reduce) { .about, .about.open { transition: none; } }
+
+    @media (max-width: 760px) {
+      html, body { overflow: auto; }
+      body { display: block; }
+      .stage { width: auto; height: auto; padding: 48px 20px; display: flex; flex-direction: column; gap: 48px; }
+      .logo { position: static; }
+      .logo img { width: 240px; }
+      nav ul { position: static; }
+      nav li { height: auto; margin-bottom: 22px; }
+      nav a { font-size: 28px; }
+      .panel {
+        --p: 0.72px; left: 0; right: 0; width: auto; top: 12vh;
+        padding: 36px 20px 60px;
+      }
+      .row { grid-template-columns: 1fr !important; }
+      .row > .cell + .cell { margin-top: -1px; }
+      .sheet-head { grid-template-columns: auto 1fr; } .sheet-head .meta { grid-column: 1 / -1; text-align: left; }
+      .about { --a: 0.401px; }
+      .ab-close { width: 22px; height: 22px; top: 20px; right: 22px; }
+      .ab-hero { padding: 72px 24px 48px; } .ab-logo { width: 112px; }
+      .ab-intro { width: auto; margin: 36px 0 0; }
+      .ab-video { margin: 0 16px; aspect-ratio: auto; background: none; }
+      .ab-screen { position: relative; aspect-ratio: 16 / 9; background: #000; }
+      .ab-play { width: 52px; height: 52px; }
+      .ab-cap, .ab-video.playing .ab-cap { position: static; width: auto; padding: 16px 16px 18px; background: var(--navy); opacity: 1; visibility: visible; }
+      .ab-cap h2 { font-size: 24px; } .ab-cap p { margin-top: 8px; padding: 0; font-size: 15px; }
+      .ab-offices { grid-template-columns: 1fr; gap: 12px; margin: 24px 16px 0; }
+      .ab-offices li { min-height: 0; padding: 14px 14px 16px; }
+      .ab-offices p { margin-top: 10px; }
+      .ab-foot { margin-top: 40px; padding: 24px 20px 28px; }
+      .ab-foot__top { grid-template-columns: 1fr; gap: 24px; } .ab-foot__top > :first-child { grid-column: 1 / -1; }
+      .ab-foot__logo { width: 170px; margin: 0; } .ab-foot h4 { margin: 0 0 6px; }
+      .ab-foot__bottom { flex-direction: column; align-items: flex-start; margin-top: 28px; gap: 16px; } .ab-foot__bottom address { text-align: left; }
+      .ab-foot__legal { flex-direction: column; gap: 8px; margin-top: 20px; padding-top: 12px; } .ab-foot__legal ul { flex-wrap: wrap; gap: 12px; }
+      body.panel-open { overflow: hidden; }
+      .zoom { --p: 0.72px; } .zoom__hint { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <a class="logo" href="#"><img src="assets/bma-logo.png" alt="BMA — Bureau of Memory Affairs" width="900" height="273"></a>
+    <nav aria-label="Main">
+      <ul>
+        <li><a href="#remove" data-form="remove">Remove My Information</a></li>
+        <li><a href="#recover" data-form="recover">Recover an Account or Data</a></li>
+        <li><a href="#report" data-form="report">Report a Data Breach or Scam</a></li>
+        <li><a href="#funeral" data-form="funeral">Arrange a Digital Funeral</a></li>
+        <li><a href="#legacy" data-form="legacy">Plan My Digital Legacy</a></li>
+        <li><a href="#seal" data-form="seal">Store or Seal My Data</a></li>
+        <li><a href="#status" data-form="status">Check Request Status</a></li>
+        <li><a href="#office" data-form="office">Find a Bureau Office</a></li>
+      </ul>
+    </nav>
+  </div>
+
+  <section class="panel" id="panel" aria-live="polite" aria-label="Request form"></section>
+  <div class="zoom" id="zoom" hidden><div class="zoom__card" role="dialog" aria-modal="true"><div class="zoom__top"><label class="zoom__lab" for="zoom-in"></label><span class="zoom__count"></span></div><div class="zoom__field"></div><div class="zoom__nav"><span class="zoom__hint">Enter: next · Esc: close</span><button type="button" class="zoom__prev">Previous</button><button type="button" class="zoom__next">Next</button></div></div></div>
+
+  <div class="about" id="about" role="dialog" aria-modal="true" aria-label="About the Bureau of Memory Affairs" aria-hidden="true" lang="en">
+    <button class="ab-close" type="button" aria-label="Close"></button>
+    <div class="ab">
+      <section class="ab-hero">
+      <header class="ab-head">
+        <img class="ab-logo" src="assets/bma-logo-center.png" alt="BMA — Bureau of Memory Affairs" width="700" height="945">
+      </header>
+      <p class="ab-intro">The Bureau of Memory Affairs (BMA) is a federal agency responsible for the care of personal digital records. Every citizen leaves information behind: accounts, photographs, messages, and data that outlast the moment they were made. Some of it should be removed. Some of it has been lost. Some of it belongs to people who are no longer here. The Bureau exists so that no one has to manage these records alone.</p>
+      </section>
+      <div class="ab-video">
+        <div class="ab-screen">
+          <video src="assets/bma-film.mp4" poster="assets/bma-film-poster.jpg" preload="metadata" playsinline></video>
+          <button class="ab-play" type="button" aria-label="Play film: A Word from the Director"></button>
+        </div>
+        <div class="ab-cap">
+          <h2>A Word from the Director</h2>
+          <p>Director Thomas Hale on why the Bureau exists, and what it promises every citizen who comes to us.</p>
+        </div>
+      </div>
+      <ul class="ab-offices">
+        <li><h3>Erasure</h3><p>Removes personal information that has been exposed, leaked, or spread without consent, including data lost through scams and breaches.</p></li>
+        <li><h3>Recovery</h3><p>Locates and restores accounts, files, and records that have been locked, stolen, or lost.</p></li>
+        <li><h3>Digital Funerals</h3><p>Assists families in closing, preserving, or transferring the digital records of the deceased.</p></li>
+        <li><h3>Archives</h3><p>Stores records that citizens wish to keep, and carries out instructions left for their data after death.</p></li>
+      </ul>
+    </div>
+    <footer class="ab-foot">
+        <div class="ab-foot__top">
+          <img class="ab-foot__logo" src="assets/bma-logo-white.png" alt="BMA — Bureau of Memory Affairs" width="900" height="273">
+          <div class="ab-foot__cols" role="navigation" aria-label="Services">
+            <h4>Services</h4>
+            <ul>
+              <li><a href="#remove" data-open="remove">Remove My Information</a></li>
+              <li><a href="#recover" data-open="recover">Recover an Account or Data</a></li>
+              <li><a href="#report" data-open="report">Report a Data Breach or Scam</a></li>
+              <li><a href="#funeral" data-open="funeral">Arrange a Digital Funeral</a></li>
+              <li><a href="#legacy" data-open="legacy">Plan My Digital Legacy</a></li>
+              <li><a href="#seal" data-open="seal">Store or Seal My Data</a></li>
+            </ul>
+          </div>
+          <div class="ab-foot__cols">
+            <h4>Bureau Offices</h4>
+            <ul>
+              <li>Washington, D.C. (202) 555-0110</li>
+              <li>New York (212) 555-0147</li>
+              <li>Chicago (312) 555-0183</li>
+              <li>Atlanta (404) 555-0129</li>
+              <li>Los Angeles (213) 555-0162</li>
+              <li><a href="#office" data-open="office">Find a Bureau Office</a></li>
+            </ul>
+          </div>
+        </div>
+        <div class="ab-foot__bottom">
+          <p style="margin:0">Memory Line (212) 555-0147<br>Urgent Erasure, 24/7 1-800-555-0172</p>
+          <address>Citizen Intake Lobby,<br>1F 40 Remembrance Plaza<br>New York, NY 10007<br>Mon–Fri, 9:00 AM – 6:00 PM</address>
+        </div>
+        <div class="ab-foot__legal">
+          <span>© 2026 Bureau of Memory Affairs. Preserve · Record · Recall.</span>
+          <ul>
+            <li><a href="#status" data-open="status">Check Request Status</a></li>
+            <li>Privacy Notice</li>
+            <li>Accessibility</li>
+            <li>Records Requests</li>
+          </ul>
+        </div>
+      </footer>
+  </div>
+
+  <script>
+  (() => {
+    /* ---------- Paper-form builders (same layout as the printed BMA forms) ---------- */
+    let uid = 0;
+    const id = () => "f" + (++uid);
+    const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+    const opt = (o) => (o ? ` <i>${o}</i>` : "");
+    const bar = (t) => `<h2 class="bar">${t}</h2>`;
+    const row = (cols, ...cells) => `<div class="row" style="--cols:${cols}">${cells.join("")}</div>`;
+    const cell = (label, inner, cls = "") => `<div class="cell ${cls}">${label}${inner}</div>`;
+    const inp = (label, o = {}) => { const i = id(); return cell(`<label class="lab" for="${i}">${label}${opt(o.hint)}</label>`, `<input id="${i}" type="${o.type || "text"}" ${o.req === false ? "" : "required"} ${o.ph ? `placeholder="${o.ph}"` : ""} ${o.attrs || ""}>`); };
+    const date = (label, o = {}) => inp(label, { ...o, type: "date" });
+    const phone = (o = {}) => inp("Telephone", { ...o, type: "tel", ph: "(000) 000-0000" });
+    const email = (label = "Email", o = {}) => inp(label, { ...o, type: "email", ph: "name@example.com" });
+    const area = (label, o = {}) => { const i = id(); return cell(`<label class="lab" for="${i}">${label}${opt(o.hint)}</label>`, `<textarea id="${i}" style="--lines:${o.lines || 4}" ${o.req === false ? "" : "required"}></textarea>`); };
+    const sel = (label, opts) => { const i = id(); return cell(`<label class="lab" for="${i}">${label}</label>`, `<select id="${i}" required><option value="">Select ▾</option>${opts.map((x) => `<option>${x}</option>`).join("")}</select>`); };
+    const boxes = (label, opts, o = {}) => { const n = id(), kind = o.radio ? "radio" : "checkbox"; return cell(`<span class="lab">${label}${opt(o.hint)}</span>`, `<div class="opts ${o.stack ? "stack" : ""}" role="group" aria-label="${label}">${opts.map((x, k) => `<label class="opt"><input type="${kind}" name="${n}" ${o.radio && k === 0 && !o.optional ? "required" : ""}><span>${x}</span></label>`).join("")}</div>`); };
+    const note = (label, body) => cell(`<span class="lab">${label}</span>`, `<p>${body}</p>`);
+    const applicant = (letter = "A") => bar(`Section ${letter}. Applicant`) +
+      row("2fr 1fr", inp("Full name"), date("Date of birth")) +
+      row("2fr 1fr", inp("Address"), phone()) +
+      row("1fr", email());
+    const declaration = (letter, t) => bar(`Section ${letter}. Declaration`) +
+      cell(`<span class="lab">Declaration</span>`, `<p>${t}</p><label class="opt opt-agree"><input type="checkbox" required data-declare><span>I agree</span></label>`) +
+      row("2fr 1fr", inp("Signature of applicant", { ph: "Type your full name", attrs: 'class="sig" autocomplete="off"' }), inp("Date", { type: "date", attrs: `value="${today()}" readonly tabindex="-1"` }));
+    const official = (letter) => bar(`Section ${letter}. For official use only`) +
+      `<fieldset class="official" disabled style="border:0;margin:0;padding:0;min-width:0">` +
+      row("1fr 1fr", cell(`<span class="lab">Received by</span>`, ""), cell(`<span class="lab">Reference number</span>`, "")) +
+      row("1fr 1fr", cell(`<span class="lab">Decision</span>`, `<div class="opts"><label class="opt"><input type="checkbox"><span>Approved</span></label><label class="opt"><input type="checkbox"><span>Denied</span></label></div>`), cell(`<span class="lab">Official stamps</span>`, "", "tall")) +
+      `</fieldset>`;
+
+    /* ---------- Form sheets ---------- */
+    /* Department colour codes (BMA standard): applied only as the coding band, never to text. */
+    const DEPT = { RT: "#1f274b", ER: "#8e8f94", AR: "#b6cae3", MC: "#d0a95a", RS: "#8b9c56" };
+    const META = {
+      remove:  { title: "Information Removal Request",       no: "BMA-10.1", ref: "ER-", accent: DEPT.ER },
+      recover: { title: "Account and Data Recovery Request", no: "BMA-10.2", ref: "RS-", accent: DEPT.RS },
+      report:  { title: "Data Breach and Scam Report",       no: "BMA-10.3", ref: "MC-", accent: DEPT.MC },
+      funeral: { title: "Digital Funeral Arrangement",       no: "BMA-20.1", ref: "AR-", accent: DEPT.AR },
+      legacy:  { title: "Digital Legacy Plan",               no: "BMA-30.1", ref: "AR-", accent: DEPT.AR },
+      seal:    { title: "Data Storage and Sealing Request",  no: "BMA-30.2", ref: "AR-", accent: DEPT.AR },
+      status:  { title: "Request Status Inquiry",            no: "BMA-00.2", ref: "",    accent: DEPT.RT },
+      office:  { title: "Bureau Office Directory",           no: "BMA-00.3", ref: "",    accent: DEPT.RT },
+    };
+    const head = (m, ref) => `<header class="sheet-head"><img src="assets/bma-logo.png" alt="BMA"><h1>${m.title}</h1><div class="meta">Form ${m.no}${m.ref ? `<br>Reference ${ref || `${m.ref} ______`}` : ""}</div></header>`;
+    const foot = (m) => `<footer class="sheet-foot"><span>Form ${m.no} Rev. NOV 2026</span><span>Page 1 of 1</span></footer>`;
+    const actions = (t = "Submit request") => `<div class="actions"><button class="submit" type="submit">${t}</button><span class="error" aria-live="assertive"></span></div>`;
+
+    const FORMS = {
+      remove: () => applicant() +
+        bar("Section B. Information to remove") +
+        boxes("What should be removed", ["Name and photographs", "Home address and telephone number", "Social media accounts and posts", "Search engine results", "Records held by data brokers"], { stack: true, hint: "(check all that apply)" }) +
+        area("Where it appears", { hint: "(websites, links, account names)" }) +
+        sel("Reason for removal", ["Privacy or safety concern", "Outdated or inaccurate information", "Harassment or impersonation", "Request after a death in the family", "Other"]) +
+        note("Please note", "Removal requests are reviewed within 30 days. The Bureau contacts each website on your behalf. Information that has been removed cannot be recovered.") +
+        declaration("C", "I declare that the information given on this form is true. I understand that removed information is permanently deleted and cannot be restored by the Bureau.") +
+        official("D") + actions(),
+
+      recover: () => applicant() +
+        bar("Section B. Account") +
+        row("1fr 1fr", inp("Service or platform", { ph: "Email, cloud storage, social network" }), inp("Username or account ID")) +
+        row("1fr 2fr", date("Date of last access"), boxes("What do you need to recover", ["Account access", "Photographs and videos", "Messages and email", "Documents and files", "Contacts"])) +
+        area("Describe what happened", { hint: "(lost password, hacked account, deleted files)", req: false }) +
+        note("Proof of identity", "You will be asked to verify your identity with government-issued photo ID at a Bureau office or by video appointment before any data is returned.") +
+        declaration("C", "I declare that I am the owner of this account, or that I am legally authorized to act on the owner’s behalf.") +
+        official("D") + actions(),
+
+      report: () => bar("Section A. Reporter") +
+        row("2fr 1fr", inp("Full name", { req: false, hint: "(optional)" }), phone()) +
+        row("1fr", email()) +
+        boxes("Privacy", ["Do not share my name with the organization involved"]) +
+        bar("Section B. Incident") +
+        boxes("Type of incident", ["Data breach", "Phishing or online scam", "Identity theft", "Unauthorized access to my account"], { radio: true }) +
+        row("1fr 2fr", date("Date of incident"), inp("Organization or website involved")) +
+        row("1fr", inp("Money lost", { req: false, hint: "(if any, in USD)", ph: "$0.00" })) +
+        area("What happened", { lines: 5 }) +
+        note("If money is being taken right now", "Contact your bank immediately, then call the Bureau’s 24/7 line at 1-800-555-0172. The Bureau will never ask for your passwords or verification codes.") +
+        declaration("C", "I declare that the information given in this report is true to the best of my knowledge.") +
+        official("D") + actions("Submit report"),
+
+      funeral: () => bar("Section A. Applicant") +
+        row("2fr 1fr", inp("Full name"), phone()) +
+        row("2fr 1fr", inp("Address"), sel("Relationship to the deceased", ["Spouse or partner", "Child", "Parent", "Sibling", "Executor of the estate", "Other"])) +
+        bar("Section B. The deceased") +
+        row("1fr", inp("Full name of the deceased")) +
+        row("1fr 1fr 1fr", date("Date of birth"), date("Date of death"), inp("Death certificate number")) +
+        area("Accounts and devices", { hint: "(email, social media, cloud storage, phones)", lines: 3 }) +
+        boxes("Arrangement", ["Memorialize accounts as a remembrance", "Close and delete all accounts", "Archive everything and deliver it to the family", "Hold a digital farewell before closing"], { radio: true, stack: true }) +
+        note("Documents required", "A certified copy of the death certificate and proof of your relationship must be presented within 30 days. Arrangements begin only after these are verified.") +
+        declaration("C", "I declare that the information given on this form is true. I understand that once accounts are deleted, their contents cannot be recovered.") +
+        official("D") + actions(),
+
+      legacy: () => applicant() +
+        bar("Section B. Legacy contact") +
+        row("2fr 1fr", inp("Full name of legacy contact"), sel("Relationship", ["Spouse or partner", "Child", "Parent", "Sibling", "Friend", "Attorney"])) +
+        row("1fr", email("Legacy contact’s email")) +
+        bar("Section C. Instructions") +
+        boxes("After my death, my accounts should be", ["Memorialized", "Deleted", "Transferred to my legacy contact"], { radio: true }) +
+        boxes("My legacy contact may", ["Download my photographs and videos", "Read my messages and email", "Post a final message on my behalf", "Cancel my subscriptions and payments"], { stack: true, hint: "(check all that apply)" }) +
+        area("Final message or instructions", { hint: "(optional)", req: false }) +
+        note("Please note", "Your plan stays private until the Bureau receives proof of death. You may update or cancel it at any time.") +
+        declaration("D", "I declare that this plan reflects my wishes and that I am the owner of the accounts it covers.") +
+        official("E") + actions("Save my plan"),
+
+      seal: () => applicant() +
+        bar("Section B. Data") +
+        area("Describe the data", { hint: "(files, photographs, letters, recordings)", lines: 3 }) +
+        row("2fr 1fr", boxes("Service", ["Store: open at any time", "Seal: closed until a set date"], { radio: true, stack: true }), date("Seal until", { req: false, hint: "(if sealed)" })) +
+        area("Who may open it", { hint: "(names and relationship)", req: false, lines: 2 }) +
+        note("Sealed data", "Once sealed, data cannot be opened before the date you set, not even by you or by the Bureau. Stored data is kept for 10 years and may be renewed.") +
+        declaration("C", "I declare that I am the owner of this data and that it contains nothing unlawful.") +
+        official("D") + actions(),
+
+      status: () => bar("Section A. Request") +
+        row("1fr", inp("Request number", { ph: "BMA-0000-0000" })) +
+        row("2fr 1fr", inp("Full name"), date("Date of birth")) +
+        note("Where to find it", "Your request number is shown on the confirmation you received after submitting a form, and on every letter from the Bureau.") +
+        actions("Check status"),
+
+      office: () => bar("Section A. Location") +
+        cell(`<label class="lab" for="office-q">ZIP code or city</label>`, `<input id="office-q" type="text" placeholder="e.g. 10007 or Chicago">`) +
+        bar("Section B. Bureau offices") +
+        [
+          ["Washington, D.C. (Headquarters)", "1100 Recollection Avenue NW, Washington, DC 20001", "Mon–Fri, 8:00 a.m.–6:00 p.m.", "(202) 555-0110", "dc 20001"],
+          ["New York", "Citizen Intake Lobby, 1F 40 Remembrance Plaza, New York, NY 10007", "Mon–Fri, 9:00 a.m.–6:00 p.m.", "(212) 555-0147", "ny 10007 manhattan"],
+          ["Chicago", "410 Archive Street, Chicago, IL 60604", "Mon–Fri, 8:30 a.m.–5:00 p.m.", "(312) 555-0183", "il 60604"],
+          ["Atlanta", "75 Keepsake Avenue, Atlanta, GA 30303", "Mon–Fri, 8:00 a.m.–5:00 p.m.", "(404) 555-0129", "ga 30303"],
+          ["Los Angeles", "300 Echo Boulevard, Los Angeles, CA 90012", "Mon–Sat, 9:00 a.m.–5:00 p.m.", "(213) 555-0162", "ca la 90012"],
+        ].map(([n, a, h, p, k]) => `<div class="row office-row" data-k="${(n + " " + a + " " + k).toLowerCase()}">${cell(`<span class="lab">${n}</span>`, `<p>${a}<br>${h} · ${p}</p>`)}</div>`).join("") +
+        note("Appointments", "Most services require an appointment. Urgent matters are handled 24/7 at 1-800-555-0172."),
+    };
+
+    /* ---------- Panel behavior ---------- */
+    const panel = document.getElementById("panel");
+    const links = [...document.querySelectorAll("nav a[data-form]")];
+    let current = null, busy = false;
+    const esc = (s) => s.replace(/[<>&"]/g, "");
+
+    const render = (key) => {
+      uid = 0;
+      const m = META[key];
+      panel.style.setProperty("--accent", m.accent);
+      panel.innerHTML = `<form class="sheet" novalidate>${head(m)}${FORMS[key]()}${foot(m)}</form>`;
+      panel.scrollTop = 0;
+      const form = panel.querySelector("form");
+      const q = panel.querySelector("#office-q");
+      if (q) q.addEventListener("input", () => {
+        const v = q.value.trim().toLowerCase();
+        panel.querySelectorAll(".office-row").forEach((r) => (r.hidden = !!v && !r.dataset.k.includes(v)));
+      });
+      form.addEventListener("input", (e) => e.target.closest(".cell")?.classList.remove("invalid"));
+      form.addEventListener("change", (e) => e.target.closest(".cell")?.classList.remove("invalid"));
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const err = form.querySelector(".error");
+        const fields = [...form.querySelectorAll("input:not([type=radio]):not([type=checkbox]):not([readonly]), select, textarea")];
+        const bad = [
+          ...fields.filter((el) => el.required && !el.value.trim()),
+          ...fields.filter((el) => el.type === "email" && el.value && !/^\S+@\S+\.\S+$/.test(el.value)),
+          ...[...form.querySelectorAll("input[type=radio][required]")].filter((el) => !form.querySelector(`input[name="${el.name}"]:checked`)),
+          ...[...form.querySelectorAll("input[type=checkbox][required]")].filter((el) => !el.checked),
+        ];
+        form.querySelectorAll(".cell.invalid").forEach((c) => c.classList.remove("invalid"));
+        if (bad.length) {
+          bad.forEach((el) => el.closest(".cell").classList.add("invalid"));
+          const first = [...form.querySelectorAll("input, select, textarea")].find((el) => bad.includes(el));
+          err.textContent = bad.length === 1 && first.dataset.declare !== undefined ? "Please confirm the declaration." : "Please complete the fields marked in red.";
+          first.focus();
+          return;
+        }
+        const n = () => String(Math.floor(1000 + Math.random() * 9000));
+        const num = key === "status" ? esc(form.querySelector("input").value.trim().toUpperCase()) : `BMA-${n()}-${n()}`;
+        const name = esc(form.querySelector("input:not([type=date]):not([type=tel]):not([type=email])").value.trim());
+        const r = META[key].ref ? `${META[key].ref}${num.slice(4)}` : "";
+        panel.innerHTML = `<div class="sheet">${head(m, r)}` +
+          bar(key === "status" ? "Request status" : "Receipt of request") +
+          row("2fr 1fr", cell(`<span class="lab">Request number</span>`, `<p class="done-num">${num}</p>`), cell(`<span class="lab">Date received</span>`, `<p>${new Date().toLocaleDateString("en-US", { month: "2-digit", day: "2-digit", year: "numeric" })}</p>`)) +
+          (key === "status" ? "" : row("1fr", cell(`<span class="lab">Submitted by</span>`, `<p>${name || "Anonymous"}</p>`))) +
+          cell(`<span class="lab">Status</span>`, `<p>${key === "status" ? "Your request is under review. A Bureau officer has been assigned and will contact you within 5 business days." : "Please keep this number. A confirmation will be sent to you, and a Bureau officer will contact you within 5 business days."}</p><span class="stamp">${key === "status" ? "Under review" : "Received"}</span>`) +
+          `${foot(m)}</div>`;
+        panel.scrollTop = 0;
+      });
+    };
+
+    /* ---------- Zoom editor ---------- */
+    const zoom = document.getElementById("zoom");
+    const zCard = zoom.querySelector(".zoom__card"), zLab = zoom.querySelector(".zoom__lab"), zCount = zoom.querySelector(".zoom__count");
+    const zField = zoom.querySelector(".zoom__field"), zPrev = zoom.querySelector(".zoom__prev"), zNext = zoom.querySelector(".zoom__next");
+    let zSrc = null, zCopy = null, zMuted = false, zAt = 0;
+    const zoomables = () => [...panel.querySelectorAll(".cell input:not([type=checkbox]):not([type=radio]):not([readonly]):not(#office-q), .cell select, .cell textarea")].filter((el) => !el.disabled && el.offsetParent);
+    const closeZoom = (refocus) => {
+      if (!zSrc) return;
+      const src = zSrc; zSrc = null;
+      zoom.classList.remove("on");
+      setTimeout(() => { if (!zSrc) zoom.hidden = true; }, 180);
+      if (refocus) { zMuted = true; src.focus({ preventScroll: true }); zMuted = false; }
+    };
+    const openZoom = (src) => {
+      const list = zoomables(), i = list.indexOf(src);
+      if (i < 0) return;
+      zSrc = src; zAt = performance.now();
+      // Bring the field to the middle of the sheet, then lay the enlarged copy over it.
+      const pr = panel.getBoundingClientRect(), cell = src.closest(".cell"), cr = cell.getBoundingClientRect();
+      panel.scrollTop += cr.top + cr.height / 2 - (pr.top + pr.height / 2);
+      const r = panel.getBoundingClientRect();
+      const top = Math.max(r.top, 0), bottom = Math.min(r.bottom, innerHeight);
+      Object.assign(zoom.style, { left: r.left + "px", width: r.width + "px", top: top + "px", height: bottom - top + "px" });
+      zoom.style.setProperty("--accent", panel.style.getPropertyValue("--accent"));
+      zLab.innerHTML = cell.querySelector(".lab").innerHTML;
+      zCount.textContent = `${i + 1} of ${list.length}`;
+      zCopy = src.cloneNode(true);
+      zCopy.id = "zoom-in"; zCopy.removeAttribute("style");
+      if (src.tagName === "SELECT") zCopy.selectedIndex = src.selectedIndex; else zCopy.value = src.value;
+      zField.replaceChildren(zCopy);
+      const copy = zCopy, sync = () => { src.value = copy.value; src.dispatchEvent(new Event("input", { bubbles: true })); src.dispatchEvent(new Event("change", { bubbles: true })); };
+      zCopy.addEventListener("input", sync); zCopy.addEventListener("change", sync);
+      zoom.querySelector(".zoom__hint").textContent = src.tagName === "TEXTAREA" ? "Ctrl + Enter: next · Esc: close" : "Enter: next · Esc: close";
+      zPrev.disabled = i === 0;
+      zNext.textContent = i === list.length - 1 ? "Done" : "Next";
+      zoom.hidden = false;
+      const c2 = cell.getBoundingClientRect(), ch = zCard.offsetHeight, mid = c2.top + c2.height / 2 - top;
+      zCard.style.top = Math.min(Math.max(mid - ch / 2, 12), bottom - top - ch - 12) + "px";
+      requestAnimationFrame(() => zoom.classList.add("on"));
+      zCopy.focus({ preventScroll: true });
+      if (zCopy.select && zCopy.type !== "date" && zCopy.tagName !== "SELECT") zCopy.setSelectionRange?.(zCopy.value.length, zCopy.value.length);
+    };
+    const step = (d) => {
+      const list = zoomables(), i = list.indexOf(zSrc), next = list[i + d];
+      if (next) openZoom(next);
+      else if (d > 0) { const sub = panel.querySelector(".submit"); closeZoom(false); sub?.scrollIntoView({ block: "center" }); sub?.focus({ preventScroll: true }); }
+    };
+    panel.addEventListener("focusin", (e) => { if (!zMuted && e.target.matches(".cell :is(input, select, textarea)") && zoomables().includes(e.target)) openZoom(e.target); });
+    zPrev.addEventListener("click", () => step(-1));
+    zNext.addEventListener("click", () => step(1));
+    // Touch screens send the tap's mouse events after focus has opened the editor, so ignore those.
+    zoom.addEventListener("mousedown", (e) => { if (!zCard.contains(e.target)) { e.preventDefault(); if (performance.now() - zAt > 500) closeZoom(false); } });
+    zoom.addEventListener("wheel", (e) => e.preventDefault(), { passive: false });
+    zoom.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { e.stopPropagation(); closeZoom(true); }
+      else if (e.key === "Enter" && e.target === zCopy && zCopy.tagName !== "TEXTAREA") { e.preventDefault(); step(1); }
+      else if (e.key === "Enter" && e.target === zCopy && (e.metaKey || e.ctrlKey)) { e.preventDefault(); step(1); }
+      else if (e.key === "Tab" && e.target === zCopy) { e.preventDefault(); step(e.shiftKey ? -1 : 1); }
+    });
+    // Only a width change closes it: phones resize the height when the on-screen keyboard opens.
+    let lastW = innerWidth;
+    addEventListener("resize", () => { if (innerWidth !== lastW) { lastW = innerWidth; closeZoom(false); } });
+
+    const setActive = (key) => links.forEach((a) => a.classList.toggle("active", a.dataset.form === key));
+    const show = (key) => {
+      render(key);
+      void panel.offsetWidth;
+      panel.classList.add("open");
+      document.body.classList.add("panel-open");
+    };
+    const hide = (then) => {
+      closeZoom(false);
+      panel.classList.add("leaving");
+      panel.classList.remove("open");
+      document.body.classList.remove("panel-open");
+      setTimeout(() => { panel.classList.remove("leaving"); then && then(); }, 330);
+    };
+
+    links.forEach((a) => a.addEventListener("click", (e) => {
+      e.preventDefault();
+      if (busy) return;
+      const key = a.dataset.form;
+      if (current === key) { current = null; setActive(null); busy = true; hide(() => (busy = false)); return; }
+      const prev = current;
+      current = key; setActive(key);
+      if (prev) { busy = true; hide(() => { show(key); busy = false; }); }
+      else show(key);
+    }));
+    // Clicking or tapping outside the panel (and not on a menu item) closes it — the only way to close on phones.
+    document.addEventListener("click", (e) => {
+      if (!current || busy || !zoom.hidden || document.getElementById("about").contains(e.target) || panel.contains(e.target) || zoom.contains(e.target) || e.target.closest("nav a[data-form]")) return;
+      current = null; setActive(null); busy = true; hide(() => (busy = false));
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && current && !busy) { current = null; setActive(null); busy = true; hide(() => (busy = false)); }
+    });
+
+    /* ---------- About page (logo): opens from the top-right corner ---------- */
+    const about = document.getElementById("about");
+    const film = about.querySelector(".ab-video"), video = film.querySelector("video");
+    // Film: the round button (or a click on the still) starts it; native controls take over while it plays,
+    // and the caption panel comes back when it ends.
+    const playFilm = () => video.play().then(() => { film.classList.add("playing"); video.controls = true; }).catch(() => {});
+    film.querySelector(".ab-play").addEventListener("click", playFilm);
+    video.addEventListener("click", () => { if (!film.classList.contains("playing")) playFilm(); });
+    video.addEventListener("ended", () => { film.classList.remove("playing"); video.controls = false; video.currentTime = 0; });
+    const openAbout = () => {
+      about.classList.remove("leaving");
+      about.scrollTop = 0;
+      about.classList.add("open");
+      about.setAttribute("aria-hidden", "false");
+      about.querySelector(".ab-close").focus({ preventScroll: true });
+    };
+    const closeAbout = () => {
+      if (!about.classList.contains("open")) return;
+      video.pause();
+      about.classList.add("leaving");
+      about.classList.remove("open");
+      about.setAttribute("aria-hidden", "true");
+      setTimeout(() => about.classList.remove("leaving"), 330);
+    };
+    document.querySelector(".stage .logo").addEventListener("click", (e) => { e.preventDefault(); openAbout(); });
+    about.querySelector(".ab-close").addEventListener("click", closeAbout);
+    // Escape closes the About page first, before anything underneath it.
+    addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && about.classList.contains("open")) { e.stopImmediatePropagation(); closeAbout(); }
+    }, true);
+    // Footer service links close the page and open that form.
+    about.querySelectorAll("[data-open]").forEach((a) => a.addEventListener("click", (e) => {
+      e.preventDefault();
+      closeAbout();
+      const link = document.querySelector(`nav a[data-form="${a.dataset.open}"]`);
+      setTimeout(() => { if (!link.classList.contains("active")) link.click(); }, 380);
+    }));
+  })();
+  </script>
+</body>
+</html>
